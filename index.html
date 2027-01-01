@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Absensi Digital Linmas Kelurahan Cisurupan</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- HTML5 QR Code Scanner Library -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <!-- QR Code Generator Library (QRCode.js) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        linmas: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            600: '#059669',
+                            700: '#047857',
+                            800: '#065f46',
+                            900: '#064e3b',
+                        },
+                        emas: {
+                            500: '#f59e0b',
+                            600: '#d97706',
+                            700: '#b45309',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom styling untuk scrollbar & transisi halus */
+        body {
+            background-color: #f8fafc;
+            color: #1e293b;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .step-card {
+            transition: all 0.25s ease;
+        }
+        /* Styling area reader html5-qrcode agar responsif */
+        #qr-reader {
+            width: 100% !important;
+            border: none !important;
+            border-radius: 0.75rem;
+            overflow: hidden;
+        }
+        #qr-reader__scan_region img {
+            display: none;
+        }
+        #qr-reader__dashboard_section_csr button {
+            background-color: #065f46 !important;
+            color: white !important;
+            padding: 0.5rem 1rem !important;
+            border-radius: 0.5rem !important;
+            font-size: 0.875rem !important;
+            margin: 0.25rem !important;
+        }
+        /* Mirror kamera depan */
+        #live-video {
+            transform: scaleX(-1);
+        }
+        /* Animasi modal */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.2s ease-out forwards;
+        }
+        /* Cetak QR Code */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #print-qr-area, #print-qr-area * {
+                visibility: visible;
+            }
+            #print-qr-area {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 100%;
+                display: flex !important;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                padding: 2rem;
+                background: white;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ==================== HEADER / NAVBAR ==================== -->
+    <header class="bg-linmas-800 text-white shadow-lg sticky top-0 z-40">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-emas-600 flex items-center justify-center shadow-inner shrink-0 border-2 border-emas-500">
+                    <i class="fa-solid fa-shield-halved text-white text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg leading-tight tracking-tight">LINMAS CISURUPAN</h1>
+                    <p class="text-[11px] sm:text-xs text-linmas-100 opacity-90">Absensi Digital &bull; Kec. Cibiru, Kota Bandung</p>
+                </div>
+            </div>
+
+            <!-- Navigasi Utama -->
+            <div class="flex items-center bg-linmas-900/60 p-1 rounded-xl">
+                <button id="nav-absen" onclick="switchView('absen')" class="px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 bg-emas-600 text-white shadow">
+                    <i class="fa-solid fa-qrcode"></i>
+                    <span>Absensi</span>
+                </button>
+                <button id="nav-admin" onclick="switchView('admin')" class="px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 text-linmas-100 hover:text-white">
+                    <i class="fa-solid fa-chart-line"></i>
+                    <span>Admin</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== MAIN CONTENT ==================== -->
+    <main class="flex-1 w-full max-w-6xl mx-auto px-4 py-5 sm:py-8">
+
+        <!-- =================================================================== -->
+        <!-- 1. HALAMAN ABSENSI (ANGGOTA LINMAS)                                 -->
+        <!-- =================================================================== -->
+        <section id="view-absen" class="max-w-xl mx-auto space-y-5">
+            
+            <!-- Banner Waktu Real-Time -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Waktu Server Lokal</p>
+                    <p id="live-date" class="text-sm font-semibold text-slate-800 mt-0.5">Memuat tanggal...</p>
+                </div>
+                <div class="text-right">
+                    <p id="live-clock" class="text-2xl font-extrabold text-linmas-800 tabular-nums leading-none">00:00:00</p>
+                    <p class="text-[11px] font-semibold text-emas-600 mt-1">WIB</p>
+                </div>
+            </div>
+
+            <!-- Identitas & Jenis Absen -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+                <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+                    <span class="w-7 h-7 rounded-full bg-linmas-100 text-linmas-800 flex items-center justify-center text-xs font-bold">
+                        <i class="fa-solid fa-user-shield"></i>
+                    </span>
+                    <h2 class="font-bold text-slate-800">Identitas Anggota & Jenis Absen</h2>
+                </div>
+
+                <div>
+                    <label for="select-anggota" class="block text-sm font-semibold text-slate-700 mb-1.5">Pilih Nama Anggota Linmas</label>
+                    <select id="select-anggota" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-3 text-sm font-medium text-slate-800 focus:border-linmas-600 focus:ring-2 focus:ring-linmas-100 outline-none transition">
+                        <option value="">-- Pilih Nama & No. Anggota --</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Jenis Absensi</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button" onclick="selectJenisAbsen('Masuk')" id="btn-jenis-Masuk" class="jenis-btn py-2.5 px-2 rounded-xl border-2 border-linmas-700 bg-linmas-50 text-linmas-800 text-xs sm:text-sm font-bold flex flex-col items-center gap-1 transition">
+                            <i class="fa-solid fa-right-to-bracket text-base"></i>
+                            <span>Absen Masuk</span>
+                        </button>
+                        <button type="button" onclick="selectJenisAbsen('Pulang')" id="btn-jenis-Pulang" class="jenis-btn py-2.5 px-2 rounded-xl border-2 border-slate-200 bg-white text-slate-600 text-xs sm:text-sm font-semibold flex flex-col items-center gap-1 transition hover:border-slate-300">
+                            <i class="fa-solid fa-right-from-bracket text-base"></i>
+                            <span>Absen Pulang</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LANGKAH 1: SCAN QR CODE STATIS -->
+            <div id="card-step-1" class="step-card bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div class="flex items-center gap-2.5">
+                        <span id="badge-step-1" class="w-7 h-7 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-bold">1</span>
+                        <div>
+                            <h2 class="font-bold text-slate-800 leading-tight">Scan QR Code Posko</h2>
+                            <p class="text-[11px] text-slate-500">QR Statis Kelurahan Cisurupan</p>
+                        </div>
+                    </div>
+                    <span id="status-qr-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500">Belum Scan</span>
+                </div>
+
+                <!-- Area Scanner Kamera -->
+                <div id="qr-reader-container" class="hidden rounded-xl overflow-hidden bg-slate-900 p-2">
+                    <div id="qr-reader"></div>
+                    <button type="button" onclick="stopQrScanner()" class="mt-2 w-full py-2 rounded-lg bg-red-600 text-white text-xs font-bold hover:bg-red-700 transition">
+                        <i class="fa-solid fa-stop mr-1"></i> Tutup Kamera Scanner
+                    </button>
+                </div>
+
+                <!-- Info hasil QR -->
+                <div id="qr-result-box" class="hidden rounded-xl bg-emerald-50 border border-emerald-200 p-3 flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-check"></i>
+                    </div>
+                    <div class="text-xs">
+                        <p class="font-bold text-emerald-900">QR Code Statis Terverifikasi!</p>
+                        <p id="qr-code-text" class="text-emerald-700 font-mono mt-0.5"></p>
+                    </div>
+                </div>
+
+                <!-- Tombol Aksi QR -->
+                <div>
+                    <button type="button" onclick="startQrScanner()" class="w-full py-3 px-4 rounded-xl bg-linmas-800 text-white text-sm font-bold hover:bg-linmas-900 active:scale-[0.98] transition flex items-center justify-center gap-2 shadow-sm">
+                        <i class="fa-solid fa-camera"></i>
+                        <span>Buka Scanner QR</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- LANGKAH 2: VERIFIKASI GPS (GEOFENCING) -->
+            <div id="card-step-2" class="step-card bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div class="flex items-center gap-2.5">
+                        <span id="badge-step-2" class="w-7 h-7 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-bold">2</span>
+                        <div>
+                            <h2 class="font-bold text-slate-800 leading-tight">Verifikasi Lokasi GPS</h2>
+                            <p class="text-[11px] text-slate-500">Wajib aktif &bull; Radius maks <span id="info-max-radius">100</span>m dari Posko</p>
+                        </div>
+                    </div>
+                    <span id="status-gps-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500">Belum Cek</span>
+                </div>
+
+                <!-- Hasil Koordinat GPS -->
+                <div id="gps-result-box" class="hidden rounded-xl p-3.5 border text-xs space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <span id="gps-status-label" class="font-bold text-sm"></span>
+                        <span id="gps-distance-label" class="font-extrabold px-2 py-0.5 rounded-md bg-white/80"></span>
+                    </div>
+                    <p id="gps-coords-text" class="font-mono text-[11px] opacity-90"></p>
+                    <p class="text-[11px] opacity-75">Titik Posko: <span id="posko-coords-ref" class="font-mono"></span></p>
+                </div>
+
+                <!-- Tombol Aksi GPS -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button type="button" onclick="getGpsLocation()" id="btn-get-gps" class="w-full py-3 px-4 rounded-xl bg-linmas-800 text-white text-sm font-bold hover:bg-linmas-900 active:scale-[0.98] transition flex items-center justify-center gap-2 shadow-sm">
+                        <i class="fa-solid fa-location-crosshairs"></i>
+                        <span>Ambil Lokasi GPS</span>
+                    </button>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="simulateGps(true)" class="py-3 px-2 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-semibold hover:bg-emerald-100 transition" title="Simulasi di dalam radius Posko">
+                            Sim. Dalam
+                        </button>
+                        <button type="button" onclick="simulateGps(false)" class="py-3 px-2 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 text-xs font-semibold hover:bg-rose-100 transition" title="Simulasi di luar radius Posko">
+                            Sim. Luar
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LANGKAH 3: FOTO MUKA LIVE CAMERA -->
+            <div id="card-step-3" class="step-card bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div class="flex items-center gap-2.5">
+                        <span id="badge-step-3" class="w-7 h-7 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-bold">3</span>
+                        <div>
+                            <h2 class="font-bold text-slate-800 leading-tight">Foto Muka (Live Camera)</h2>
+                            <p class="text-[11px] text-slate-500">Wajib kamera langsung &bull; Tanpa upload galeri</p>
+                        </div>
+                    </div>
+                    <span id="status-photo-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500">Belum Foto</span>
+                </div>
+
+                <!-- Area Preview Kamera Live -->
+                <div id="camera-container" class="hidden space-y-2.5">
+                    <div class="relative rounded-xl overflow-hidden bg-slate-900 aspect-[4/3] flex items-center justify-center">
+                        <video id="live-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                        <!-- Frame panduan wajah -->
+                        <div class="absolute inset-0 pointer-events-none flex items-center justify-center">
+                            <div class="w-40 h-52 sm:w-48 sm:h-60 border-2 border-dashed border-emas-500/80 rounded-[45%]"></div>
+                        </div>
+                        <span class="absolute top-2.5 left-2.5 bg-red-600/90 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 bg-white rounded-full animate-pulse"></span> LIVE
+                        </span>
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="captureLivePhoto()" class="flex-1 py-3 rounded-xl bg-emas-600 text-white text-sm font-bold hover:bg-emas-700 transition flex items-center justify-center gap-2 shadow">
+                            <i class="fa-solid fa-camera-retro"></i> Ambil Foto Sekarang
+                        </button>
+                        <button type="button" onclick="stopLiveCamera()" class="px-4 py-3 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold hover:bg-slate-300 transition">
+                            Batal
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Area Hasil Foto (Canvas Watermark) -->
+                <div id="photo-preview-container" class="hidden space-y-2.5">
+                    <div class="rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
+                        <img id="captured-photo-img" src="" alt="Bukti Foto Wajah" class="w-full h-auto object-cover">
+                    </div>
+                    <button type="button" onclick="startLiveCamera()" class="w-full py-2.5 rounded-xl bg-slate-100 border border-slate-300 text-slate-700 text-xs sm:text-sm font-bold hover:bg-slate-200 transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-rotate-right"></i> Foto Ulang
+                    </button>
+                </div>
+
+                <!-- Tombol Buka Kamera -->
+                <div id="camera-start-btns">
+                    <button type="button" onclick="startLiveCamera()" class="w-full py-3 px-4 rounded-xl bg-linmas-800 text-white text-sm font-bold hover:bg-linmas-900 active:scale-[0.98] transition flex items-center justify-center gap-2 shadow-sm">
+                        <i class="fa-solid fa-video"></i>
+                        <span>Buka Kamera Depan</span>
+                    </button>
+                </div>
+
+                <!-- Hidden Canvas untuk Capture & Watermark -->
+                <canvas id="photo-canvas" class="hidden"></canvas>
+            </div>
+
+            <!-- TOMBOL KIRIM ABSENSI -->
+            <div class="pt-2 pb-6">
+                <button type="button" id="btn-submit-absen" onclick="submitAbsensi()" disabled class="w-full py-4 rounded-2xl bg-slate-300 text-slate-500 text-base font-extrabold shadow-sm transition-all flex items-center justify-center gap-2 cursor-not-allowed">
+                    <i class="fa-solid fa-paper-plane"></i>
+                    <span>Kirim Absensi Sekarang</span>
+                </button>
+                <p id="submit-hint" class="text-center text-xs text-slate-500 mt-2.5">
+                    Lengkapi <span class="font-semibold">Nama</span>, <span class="font-semibold">Scan QR</span>, <span class="font-semibold">GPS</span>, dan <span class="font-semibold">Foto Muka</span> untuk mengaktifkan tombol kirim.
+                </p>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- 2. HALAMAN ADMIN (LOGIN & DASHBOARD MONITORING)                     -->
+        <!-- =================================================================== -->
+        <section id="view-admin" class="hidden space-y-6">
+
+            <!-- FORM LOGIN SINGLE ADMIN -->
+            <div id="admin-login-box" class="max-w-md mx-auto bg-white rounded-2xl p-6 sm:p-8 shadow-md border border-slate-200 mt-6">
+                <div class="text-center mb-6">
+                    <div class="w-14 h-14 mx-auto rounded-2xl bg-linmas-800 text-emas-500 flex items-center justify-center text-2xl shadow-lg mb-3">
+                        <i class="fa-solid fa-user-lock"></i>
+                    </div>
+                    <h2 class="text-xl font-extrabold text-slate-800">Login Pengelola (Admin)</h2>
+                    <p class="text-xs text-slate-500 mt-1">Akses Monitoring & Konfigurasi Linmas Cisurupan</p>
+                </div>
+
+                <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">Username</label>
+                        <input type="text" id="login-username" required placeholder="Masukkan username" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-linmas-600 focus:ring-2 focus:ring-linmas-100 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">Password</label>
+                        <input type="password" id="login-password" required placeholder="Masukkan password" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-linmas-600 focus:ring-2 focus:ring-linmas-100 outline-none">
+                    </div>
+                    <button type="submit" class="w-full py-3 rounded-xl bg-linmas-800 text-white font-bold text-sm hover:bg-linmas-900 transition shadow">
+                        Masuk ke Dashboard
+                    </button>
+                </form>
+
+                <div class="mt-5 p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800">
+                    <p class="font-bold"><i class="fa-solid fa-circle-info mr-1"></i> Akun Demo Single Admin:</p>
+                    <p class="mt-0.5 font-mono">Username: <strong>admin</strong> | Password: <strong>cisurupan2027</strong></p>
+                </div>
+            </div>
+
+            <!-- DASHBOARD ADMIN (TAMPIL SETELAH LOGIN) -->
+            <div id="admin-dashboard-content" class="hidden space-y-6">
+                
+                <!-- Top Bar Admin & Sub-Tabs -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="switchAdminTab('log')" id="admin-tab-log" class="admin-subtab px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-linmas-800 text-white transition">
+                            <i class="fa-solid fa-table-list mr-1.5"></i> Log Absensi
+                        </button>
+                        <button onclick="switchAdminTab('qr')" id="admin-tab-qr" class="admin-subtab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+                            <i class="fa-solid fa-qrcode mr-1.5"></i> QR Statis Posko
+                        </button>
+                        <button onclick="switchAdminTab('settings')" id="admin-tab-settings" class="admin-subtab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+                            <i class="fa-solid fa-gear mr-1.5"></i> Pengaturan & G-Sheet
+                        </button>
+                    </div>
+                    <button onclick="handleAdminLogout()" class="self-end sm:self-auto px-3.5 py-2 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold hover:bg-rose-100 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-arrow-right-from-bracket"></i> Keluar
+                    </button>
+                </div>
+
+                <!-- SUB-TAB 1: LOG ABSENSI & STATISTIK -->
+                <div id="admin-panel-log" class="space-y-6">
+                    <!-- Kartu Ringkasan Statistik -->
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+                            <p class="text-xs font-semibold text-slate-500">Total Anggota</p>
+                            <div class="flex items-end justify-between mt-2">
+                                <p id="stat-total-anggota" class="text-2xl sm:text-3xl font-extrabold text-slate-800">0</p>
+                                <span class="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center"><i class="fa-solid fa-users"></i></span>
+                            </div>
+                        </div>
+                        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+                            <p class="text-xs font-semibold text-emerald-700">Hadir Hari Ini</p>
+                            <div class="flex items-end justify-between mt-2">
+                                <p id="stat-hadir-hari-ini" class="text-2xl sm:text-3xl font-extrabold text-emerald-700">0</p>
+                                <span class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center"><i class="fa-solid fa-user-check"></i></span>
+                            </div>
+                        </div>
+                        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+                            <p class="text-xs font-semibold text-amber-700">Belum Absen</p>
+                            <div class="flex items-end justify-between mt-2">
+                                <p id="stat-belum-absen" class="text-2xl sm:text-3xl font-extrabold text-amber-600">0</p>
+                                <span class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center"><i class="fa-solid fa-user-clock"></i></span>
+                            </div>
+                        </div>
+                        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+                            <p class="text-xs font-semibold text-rose-700">Di Luar Radius</p>
+                            <div class="flex items-end justify-between mt-2">
+                                <p id="stat-luar-radius" class="text-2xl sm:text-3xl font-extrabold text-rose-600">0</p>
+                                <span class="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center"><i class="fa-solid fa-location-dot"></i></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Filter & Tabel Log -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="p-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                            <h3 class="font-bold text-slate-800 text-base">Log Absensi Anggota Linmas</h3>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <input type="date" id="filter-date" onchange="renderLogTable()" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium outline-none focus:border-linmas-600">
+                                <select id="filter-jenis" onchange="renderLogTable()" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium outline-none focus:border-linmas-600">
+                                    <option value="">Semua Jenis</option>
+                                    <option value="Masuk">Masuk</option>
+                                    <option value="Pulang">Pulang</option>
+                                </select>
+                                <input type="text" id="filter-search" oninput="renderLogTable()" placeholder="Cari nama..." class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs outline-none focus:border-linmas-600 w-36">
+                                <button onclick="exportToCSV()" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-bold hover:bg-emerald-800 transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-file-csv"></i> Export CSV
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[11px] tracking-wider">
+                                        <th class="py-3 px-4 font-bold">Waktu</th>
+                                        <th class="py-3 px-4 font-bold">Anggota</th>
+                                        <th class="py-3 px-4 font-bold">Jenis</th>
+                                        <th class="py-3 px-4 font-bold">QR</th>
+                                        <th class="py-3 px-4 font-bold">GPS & Jarak</th>
+                                        <th class="py-3 px-4 font-bold text-center">Foto Muka</th>
+                                        <th class="py-3 px-4 font-bold text-center">G-Sheet</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="log-table-body" class="divide-y divide-slate-100">
+                                    <!-- Diisi oleh JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="empty-log-msg" class="hidden py-10 text-center text-slate-400 text-sm">
+                            <i class="fa-solid fa-inbox text-3xl mb-2 block"></i>
+                            Belum ada data absensi yang cocok dengan filter.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB-TAB 2: MANAJEMEN QR CODE STATIS -->
+                <div id="admin-panel-qr" class="hidden">
+                    <div class="max-w-lg mx-auto bg-white rounded-2xl p-6 shadow-sm border border-slate-200 text-center space-y-5">
+                        <div>
+                            <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold uppercase tracking-wider">QR Code Statis Posko</span>
+                            <h3 class="text-xl font-extrabold text-slate-800 mt-2">Kelurahan Cisurupan</h3>
+                            <p class="text-xs text-slate-500">Cetak dan tempelkan QR Code ini di Posko/Kantor Kelurahan Cisurupan.</p>
+                        </div>
+
+                        <!-- Area yang dicetak -->
+                        <div id="print-qr-area" class="p-6 rounded-2xl border-2 border-dashed border-linmas-800 bg-white inline-flex flex-col items-center">
+                            <div class="mb-3 text-center">
+                                <p class="font-extrabold text-linmas-900 text-lg leading-tight">ABSENSI DIGITAL LINMAS</p>
+                                <p class="text-xs font-semibold text-emas-600">KELURAHAN CISURUPAN &bull; KEC. CIBIRU</p>
+                            </div>
+                            <div id="admin-qrcode-display" class="p-3 bg-white rounded-xl shadow-sm border border-slate-100"></div>
+                            <p id="admin-qr-value-label" class="mt-3 font-mono font-bold text-sm text-slate-800 tracking-wider bg-slate-100 px-3 py-1 rounded-lg"></p>
+                            <p class="mt-2 text-[11px] text-slate-500">Scan menggunakan aplikasi Absensi Digital Linmas</p>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row gap-2.5 justify-center">
+                            <button onclick="downloadQrCode()" class="py-2.5 px-5 rounded-xl bg-linmas-800 text-white text-sm font-bold hover:bg-linmas-900 transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-download"></i> Unduh PNG
+                            </button>
+                            <button onclick="window.print()" class="py-2.5 px-5 rounded-xl bg-emas-600 text-white text-sm font-bold hover:bg-emas-700 transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-print"></i> Cetak Poster QR
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB-TAB 3: PENGATURAN SISTEM & GOOGLE SHEET -->
+                <div id="admin-panel-settings" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    
+                    <!-- Kolom Kiri: Google Sheet & Geofencing -->
+                    <div class="space-y-6">
+                        <!-- Konfigurasi Google Apps Script -->
+                        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+                            <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+                                <i class="fa-solid fa-table text-emerald-700 text-lg"></i>
+                                <h3 class="font-bold text-slate-800">Integrasi Google Sheet</h3>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1.5">URL Web App Google Apps Script</label>
+                                <input type="url" id="setting-gsheet-url" placeholder="https://script.google.com/macros/s/xxxx/exec" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-xs font-mono focus:border-linmas-600 outline-none">
+                                <p class="text-[11px] text-slate-500 mt-1">Jika dikosongkan, data tetap tersimpan di browser (Mode Demo Lokal).</p>
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="saveSettings()" class="flex-1 py-2.5 rounded-xl bg-linmas-800 text-white text-xs font-bold hover:bg-linmas-900 transition">
+                                    <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan URL
+                                </button>
+                                <button onclick="testGSheetConnection()" class="px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-bold hover:bg-emerald-100 transition">
+                                    <i class="fa-solid fa-plug mr-1"></i> Test Koneksi
+                                </button>
+                            </div>
+
+                            <!-- Panduan & Kode Apps Script -->
+                            <div class="mt-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-bold text-slate-700">Kode Google Apps Script (doPost)</span>
+                                    <button onclick="copyAppsScriptCode()" class="text-[11px] font-bold text-linmas-700 hover:underline flex items-center gap-1">
+                                        <i class="fa-regular fa-copy"></i> Salin Kode
+                                    </button>
+                                </div>
+                                <pre id="apps-script-code" class="text-[10px] font-mono bg-slate-900 text-emerald-300 p-3 rounded-lg overflow-x-auto leading-relaxed">function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var data = JSON.parse(e.postData.contents);
+  
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(["Waktu","Nama","No Anggota","Jenis","QR Code","Latitude","Longitude","Jarak (m)","Status GPS","Foto (Base64/Link)"]);
+  }
+  
+  sheet.appendRow([
+    data.timestamp, data.nama, data.noAnggota,
+    data.jenis, data.qrCode, data.lat, data.lng,
+    data.jarak, data.statusGps, data.foto
+  ]);
+  
+  return ContentService.createTextOutput(JSON.stringify({status: "success"}))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+                                <p class="text-[10px] text-slate-500">Cara pasang: Buka Google Sheet &rarr; Ekstensi &rarr; Apps Script &rarr; Tempel kode di atas &rarr; Deploy sebagai Web App (Akses: Siapa saja).</p>
+                            </div>
+                        </div>
+
+                        <!-- Pengaturan Koordinat Posko & Radius -->
+                        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+                            <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+                                <i class="fa-solid fa-map-location-dot text-emas-600 text-lg"></i>
+                                <h3 class="font-bold text-slate-800">Titik Posko & Geofencing GPS</h3>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Latitude Posko</label>
+                                    <input type="number" step="any" id="setting-posko-lat" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono outline-none focus:border-linmas-600">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Longitude Posko</label>
+                                    <input type="number" step="any" id="setting-posko-lng" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono outline-none focus:border-linmas-600">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Radius Maksimal (Meter)</label>
+                                <input type="number" id="setting-max-radius" min="10" max="5000" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold outline-none focus:border-linmas-600">
+                            </div>
+                            <button onclick="saveSettings()" class="w-full py-2.5 rounded-xl bg-linmas-800 text-white text-xs font-bold hover:bg-linmas-900 transition">
+                                Simpan Koordinat & Radius
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Kolom Kanan: Manajemen Daftar Anggota -->
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4 h-fit">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-users-gear text-linmas-800 text-lg"></i>
+                                <h3 class="font-bold text-slate-800">Daftar Anggota Linmas</h3>
+                            </div>
+                            <span id="member-count-badge" class="text-xs font-bold bg-slate-100 px-2.5 py-0.5 rounded-full text-slate-600">0</span>
+                        </div>
+
+                        <form onsubmit="addMember(event)" class="flex gap-2">
+                            <input type="text" id="new-member-name" required placeholder="Nama Lengkap" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none focus:border-linmas-600">
+                            <input type="text" id="new-member-id" required placeholder="No. Anggota" class="w-24 sm:w-28 rounded-xl border border-slate-300 px-3 py-2 text-xs outline-none focus:border-linmas-600">
+                            <button type="submit" class="px-3.5 py-2 rounded-xl bg-emas-600 text-white text-xs font-bold hover:bg-emas-700 transition">
+                                <i class="fa-solid fa-plus"></i>
+                            </button>
+                        </form>
+
+                        <ul id="member-list-admin" class="divide-y divide-slate-100 max-h-96 overflow-y-auto pr-1">
+                            <!-- Diisi oleh JS -->
+                        </ul>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==================== MODAL NOTIFIKASI / PESAN ==================== -->
+    <div id="custom-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl animate-fade-in text-center space-y-4">
+            <div id="modal-icon" class="w-14 h-14 mx-auto rounded-full flex items-center justify-center text-2xl"></div>
+            <div>
+                <h3 id="modal-title" class="text-lg font-extrabold text-slate-800"></h3>
+                <p id="modal-message" class="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed"></p>
+            </div>
+            <div id="modal-extra" class="hidden text-left bg-slate-50 rounded-xl p-3 text-xs space-y-1 border border-slate-200"></div>
+            <button onclick="closeModal()" class="w-full py-2.5 rounded-xl bg-linmas-800 text-white text-sm font-bold hover:bg-linmas-900 transition">
+                Tutup
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL ZOOM FOTO ==================== -->
+    <div id="photo-modal" class="hidden fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="closePhotoModal()">
+        <div class="max-w-lg w-full bg-white rounded-2xl overflow-hidden shadow-2xl animate-fade-in" onclick="event.stopPropagation()">
+            <div class="p-3 bg-linmas-900 text-white flex items-center justify-between">
+                <span id="photo-modal-caption" class="text-xs font-bold truncate pr-2">Bukti Foto Muka</span>
+                <button onclick="closePhotoModal()" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <img id="photo-modal-img" src="" alt="Preview Foto" class="w-full h-auto block">
+        </div>
+    </div>
+
+    <!-- ==================== FOOTER ==================== -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-auto">
+        <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-500">
+            <p class="font-semibold text-slate-700">&copy; 2027 Satlinmas Kelurahan Cisurupan &bull; Kecamatan Cibiru, Kota Bandung</p>
+            <p class="text-[11px] mt-0.5">Sistem Absensi Digital Terpadu (QR Statis &bull; GPS Geofencing &bull; Live Camera)</p>
+        </div>
+    </footer>
+
+    <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+    <script>
+        // ============================================================
+        // KONSTANTA & STATE APLIKASI
+        // ============================================================
+        const VALID_QR_CODE = "LINMAS-CISURUPAN-POSKO-01";
+        const STORAGE_KEYS = {
+            LOGS: "linmas_cisurupan_logs_v1",
+            MEMBERS: "linmas_cisurupan_members_v1",
+            SETTINGS: "linmas_cisurupan_settings_v1"
+        };
+
+        const DEFAULT_MEMBERS = [
+            { id: "LM-001", nama: "Ujang Suryana" },
+            { id: "LM-002", nama: "Dede Rohman" },
+            { id: "LM-003", nama: "Asep Saepudin" },
+            { id: "LM-004", nama: "Tatang Hidayat" },
+            { id: "LM-005", nama: "Maman Suherman" }
+        ];
+
+        const DEFAULT_SETTINGS = {
+            gsheetUrl: "",
+            poskoLat: -6.9122,   // Perkiraan koordinat Cisurupan, Cibiru, Bandung
+            poskoLng: 107.7176,
+            maxRadius: 100       // Meter
+        };
+
+        let appSettings = { ...DEFAULT_SETTINGS };
+        let membersList = [];
+        let attendanceLogs = [];
+
+        // State form absensi saat ini
+        let currentAbsen = {
+            jenis: "Masuk",
+            qrValid: false,
+            qrCode: "",
+            gpsValid: false,
+            lat: null,
+            lng: null,
+            jarak: null,
+            statusGps: "",
+            fotoDataUrl: ""
+        };
+
+        let html5QrCode = null;
+        let mediaStream = null;
+        let isAdminLoggedIn = false;
+
+        // ============================================================
+        // INISIALISASI APLIKASI
+        // ============================================================
+        document.addEventListener("DOMContentLoaded", () => {
+            loadDataFromStorage();
+            updateClock();
+            setInterval(updateClock, 1000);
+            populateMemberDropdown();
+            updatePoskoUI();
+            renderStaticQrAdmin();
+
+            // Set default filter tanggal hari ini di admin
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById("filter-date").value = today;
+
+            // Update tombol kirim saat nama berubah
+            document.getElementById("select-anggota").addEventListener("change", checkSubmitButtonState);
+        });
+
+        function loadDataFromStorage() {
+            try {
+                const savedSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+                appSettings = savedSettings ? { ...DEFAULT_SETTINGS, ...JSON.parse(savedSettings) } : { ...DEFAULT_SETTINGS };
+
+                const savedMembers = localStorage.getItem(STORAGE_KEYS.MEMBERS);
+                membersList = savedMembers ? JSON.parse(savedMembers) : [...DEFAULT_MEMBERS];
+
+                const savedLogs = localStorage.getItem(STORAGE_KEYS.LOGS);
+                attendanceLogs = savedLogs ? JSON.parse(savedLogs) : [];
+            } catch (err) {
+                console.error("Gagal memuat localStorage:", err);
+            }
+        }
+
+        function saveLogsToStorage() {
+            localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(attendanceLogs));
+        }
+
+        function saveMembersToStorage() {
+            localStorage.setItem(STORAGE_KEYS.MEMBERS, JSON.stringify(membersList));
+        }
+
+        // Jam & Tanggal Real-Time
+        function updateClock() {
+            const now = new Date();
+            const dateOpts = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById("live-date").textContent = now.toLocaleDateString("id-ID", dateOpts);
+            document.getElementById("live-clock").textContent = now.toLocaleTimeString("id-ID", { hour12: false });
+        }
+
+        // Navigasi Utama (Absensi vs Admin)
+        function switchView(view) {
+            const viewAbsen = document.getElementById("view-absen");
+            const viewAdmin = document.getElementById("view-admin");
+            const navAbsen = document.getElementById("nav-absen");
+            const navAdmin = document.getElementById("nav-admin");
+
+            if (view === 'absen') {
+                viewAbsen.classList.remove("hidden");
+                viewAdmin.classList.add("hidden");
+                navAbsen.className = "px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 bg-emas-600 text-white shadow";
+                navAdmin.className = "px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 text-linmas-100 hover:text-white";
+            } else {
+                stopQrScanner();
+                stopLiveCamera();
+                viewAbsen.classList.add("hidden");
+                viewAdmin.classList.remove("hidden");
+                navAdmin.className = "px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 bg-emas-600 text-white shadow";
+                navAbsen.className = "px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 text-linmas-100 hover:text-white";
+                if (isAdminLoggedIn) {
+                    renderDashboard();
+                }
+            }
+        }
+
+        // ============================================================
+        // LOGIKA HALAMAN ABSENSI
+        // ============================================================
+        function populateMemberDropdown() {
+            const select = document.getElementById("select-anggota");
+            select.innerHTML = '<option value="">-- Pilih Nama & No. Anggota --</option>';
+            membersList.forEach(m => {
+                const opt = document.createElement("option");
+                opt.value = `${m.nama}|${m.id}`;
+                opt.textContent = `${m.nama} (${m.id})`;
+                select.appendChild(opt);
+            });
+        }
+
+        function updatePoskoUI() {
+            document.getElementById("info-max-radius").textContent = appSettings.maxRadius;
+            document.getElementById("posko-coords-ref").textContent = `${appSettings.poskoLat.toFixed(5)}, ${appSettings.poskoLng.toFixed(5)}`;
+        }
+
+        function selectJenisAbsen(jenis) {
+            currentAbsen.jenis = jenis;
+            document.querySelectorAll(".jenis-btn").forEach(btn => {
+                btn.className = "jenis-btn py-2.5 px-2 rounded-xl border-2 border-slate-200 bg-white text-slate-600 text-xs sm:text-sm font-semibold flex flex-col items-center gap-1 transition hover:border-slate-300";
+            });
+            const activeBtn = document.getElementById(`btn-jenis-${jenis}`);
+            if (activeBtn) {
+                activeBtn.className = "jenis-btn py-2.5 px-2 rounded-xl border-2 border-linmas-700 bg-linmas-50 text-linmas-800 text-xs sm:text-sm font-bold flex flex-col items-center gap-1 transition";
+            }
+        }
+
+        // ---------- LANGKAH 1: QR CODE ----------
+        function startQrScanner() {
+            const container = document.getElementById("qr-reader-container");
+            container.classList.remove("hidden");
+            
+            try {
+                html5QrCode = new Html5Qrcode("qr-reader");
+                html5QrCode.start(
+                    { facingMode: "environment" },
+                    { fps: 10, qrbox: { width: 220, height: 220 } },
+                    (decodedText) => {
+                        handleQrResult(decodedText);
+                        stopQrScanner();
+                    },
+                    (errorMessage) => { /* ignore scan noise */ }
+                ).catch(err => {
+                    container.classList.add("hidden");
+                    showModal("error", "Kamera Tidak Dapat Diakses", "Izin kamera ditolak atau browser tidak mendukung scanner QR. Pastikan izin kamera aktif.");
+                });
+            } catch (err) {
+                container.classList.add("hidden");
+                showModal("error", "Scanner Tidak Tersedia", "Gagal memuat kamera scanner. Pastikan Anda menggunakan browser yang mendukung akses kamera.");
+            }
+        }
+
+        function stopQrScanner() {
+            if (html5QrCode) {
+                html5QrCode.stop().then(() => {
+                    html5QrCode.clear();
+                    html5QrCode = null;
+                }).catch(() => {});
+            }
+            document.getElementById("qr-reader-container").classList.add("hidden");
+        }
+
+        function handleQrResult(text) {
+            if (text.trim() === VALID_QR_CODE) {
+                currentAbsen.qrValid = true;
+                currentAbsen.qrCode = text.trim();
+                document.getElementById("qr-result-box").classList.remove("hidden");
+                document.getElementById("qr-code-text").textContent = currentAbsen.qrCode;
+                document.getElementById("status-qr-badge").textContent = "Valid";
+                document.getElementById("status-qr-badge").className = "px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700";
+                document.getElementById("badge-step-1").className = "w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-bold";
+            } else {
+                currentAbsen.qrValid = false;
+                showModal("warning", "QR Code Tidak Valid", `Kode yang terbaca (${text}) bukan QR Statis resmi Posko Kelurahan Cisurupan.`);
+            }
+            checkSubmitButtonState();
+        }
+
+        // ---------- LANGKAH 2: GPS & GEOFENCING ----------
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371e3; // Radius bumi dalam meter
+            const φ1 = lat1 * Math.PI / 180;
+            const φ2 = lat2 * Math.PI / 180;
+            const Δφ = (lat2 - lat1) * Math.PI / 180;
+            const Δλ = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
+                      Math.cos(φ1) * Math.cos(φ2) *
+                      Math.sin(Δλ/2) * Math.sin(Δλ/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return Math.round(R * c);
+        }
+
+        function getGpsLocation() {
+            const btn = document.getElementById("btn-get-gps");
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mencari Lokasi...';
+            btn.disabled = true;
+
+            if (!navigator.geolocation) {
+                resetGpsBtn();
+                showModal("error", "GPS Tidak Didukung", "Browser Anda tidak mendukung fitur geolokasi. Gunakan tombol simulasi.");
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    resetGpsBtn();
+                    processGpsCoords(pos.coords.latitude, pos.coords.longitude);
+                },
+                (err) => {
+                    resetGpsBtn();
+                    showModal("warning", "Gagal Mendapatkan GPS", "Pastikan GPS aktif dan izin lokasi diizinkan. Untuk pengujian di desktop/sandbox, gunakan tombol 'Sim. Dalam' atau 'Sim. Luar'.");
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            );
+        }
+
+        function resetGpsBtn() {
+            const btn = document.getElementById("btn-get-gps");
+            btn.innerHTML = '<i class="fa-solid fa-location-crosshairs"></i> <span>Ambil Lokasi GPS</span>';
+            btn.disabled = false;
+        }
+
+        function simulateGps(inside) {
+            if (inside) {
+                // Geser sedikit (~15 meter) dari Posko
+                processGpsCoords(appSettings.poskoLat + 0.0001, appSettings.poskoLng + 0.0001);
+            } else {
+                // Geser ~450 meter dari Posko
+                processGpsCoords(appSettings.poskoLat + 0.0035, appSettings.poskoLng + 0.0020);
+            }
+        }
+
+        function processGpsCoords(lat, lng) {
+            const jarak = calculateDistance(lat, lng, appSettings.poskoLat, appSettings.poskoLng);
+            const isInside = jarak <= appSettings.maxRadius;
+
+            currentAbsen.gpsValid = true;
+            currentAbsen.lat = lat;
+            currentAbsen.lng = lng;
+            currentAbsen.jarak = jarak;
+            currentAbsen.statusGps = isInside ? "Dalam Radius" : "Di Luar Radius";
+
+            const box = document.getElementById("gps-result-box");
+            const badge = document.getElementById("status-gps-badge");
+            const stepBadge = document.getElementById("badge-step-2");
+
+            box.classList.remove("hidden");
+            document.getElementById("gps-distance-label").textContent = `${jarak} meter`;
+            document.getElementById("gps-coords-text").textContent = `Lat: ${lat.toFixed(6)}, Lng: ${lng.toFixed(6)}`;
+
+            if (isInside) {
+                box.className = "rounded-xl p-3.5 border border-emerald-200 bg-emerald-50 text-emerald-900 text-xs space-y-1.5";
+                document.getElementById("gps-status-label").innerHTML = '<i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i> Dalam Radius Posko';
+                badge.textContent = "Dalam Radius";
+                badge.className = "px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700";
+                stepBadge.className = "w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-bold";
+            } else {
+                box.className = "rounded-xl p-3.5 border border-rose-200 bg-rose-50 text-rose-900 text-xs space-y-1.5";
+                document.getElementById("gps-status-label").innerHTML = '<i class="fa-solid fa-triangle-exclamation text-rose-600 mr-1"></i> Di Luar Radius Posko';
+                badge.textContent = "Luar Radius";
+                badge.className = "px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700";
+                stepBadge.className = "w-7 h-7 rounded-full bg-amber-500 text-white flex items-center justify-center text-xs font-bold";
+            }
+            checkSubmitButtonState();
+        }
+
+        // ---------- LANGKAH 3: LIVE CAMERA & WATERMARK ----------
+        async function startLiveCamera() {
+            document.getElementById("photo-preview-container").classList.add("hidden");
+            document.getElementById("camera-start-btns").classList.add("hidden");
+            document.getElementById("camera-container").classList.remove("hidden");
+
+            const video = document.getElementById("live-video");
+            try {
+                mediaStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+                    audio: false
+                });
+                video.srcObject = mediaStream;
+            } catch (err) {
+                stopLiveCamera();
+                showModal("error", "Kamera Depan Diblokir", "Tidak dapat mengakses kamera langsung. Pastikan izin kamera aktif pada browser/perangkat Anda.");
+            }
+        }
+
+        function stopLiveCamera() {
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                mediaStream = null;
+            }
+            document.getElementById("camera-container").classList.add("hidden");
+            if (!currentAbsen.fotoDataUrl) {
+                document.getElementById("camera-start-btns").classList.remove("hidden");
+            }
+        }
+
+        function captureLivePhoto() {
+            const video = document.getElementById("live-video");
+            const canvas = document.getElementById("photo-canvas");
+            const ctx = canvas.getContext("2d");
+
+            canvas.width = 480;
+            canvas.height = 360;
+
+            // Gambar mirror kamera depan ke canvas
+            ctx.save();
+            ctx.scale(-1, 1);
+            ctx.drawImage(video, -canvas.width, 0, canvas.width, canvas.height);
+            ctx.restore();
+
+            addWatermarkToCanvas(ctx, canvas.width, canvas.height);
+
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+            setCapturedPhoto(dataUrl);
+            stopLiveCamera();
+        }
+
+        function addWatermarkToCanvas(ctx, w, h) {
+            const now = new Date().toLocaleString("id-ID");
+            const gpsText = currentAbsen.lat ? `${currentAbsen.lat.toFixed(5)}, ${currentAbsen.lng.toFixed(5)} (${currentAbsen.jarak}m)` : "GPS belum terbaca";
+
+            ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+            ctx.fillRect(0, h - 56, w, 56);
+
+            ctx.fillStyle = "#f59e0b";
+            ctx.font = "bold 13px Inter, sans-serif";
+            ctx.fillText("LINMAS KELURAHAN CISURUPAN - " + currentAbsen.jenis.toUpperCase(), 12, h - 34);
+
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "11px monospace";
+            ctx.fillText(`${now} WIB  |  ${gpsText}`, 12, h - 14);
+        }
+
+        function setCapturedPhoto(dataUrl) {
+            currentAbsen.fotoDataUrl = dataUrl;
+            document.getElementById("captured-photo-img").src = dataUrl;
+            document.getElementById("photo-preview-container").classList.remove("hidden");
+            document.getElementById("camera-start-btns").classList.add("hidden");
+
+            document.getElementById("status-photo-badge").textContent = "Siap";
+            document.getElementById("status-photo-badge").className = "px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700";
+            document.getElementById("badge-step-3").className = "w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-bold";
+            checkSubmitButtonState();
+        }
+
+        // ---------- VALIDASI & KIRIM ABSENSI ----------
+        function checkSubmitButtonState() {
+            const anggota = document.getElementById("select-anggota").value;
+            const btn = document.getElementById("btn-submit-absen");
+            const hint = document.getElementById("submit-hint");
+
+            const isReady = anggota && currentAbsen.qrValid && currentAbsen.gpsValid && currentAbsen.fotoDataUrl;
+            if (isReady) {
+                btn.disabled = false;
+                btn.className = "w-full py-4 rounded-2xl bg-linmas-800 hover:bg-linmas-900 active:scale-[0.99] text-white text-base font-extrabold shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer";
+                hint.innerHTML = '<span class="text-emerald-700 font-semibold"><i class="fa-solid fa-check-double mr-1"></i> Semua verifikasi lengkap. Silakan kirim absensi!</span>';
+            } else {
+                btn.disabled = true;
+                btn.className = "w-full py-4 rounded-2xl bg-slate-300 text-slate-500 text-base font-extrabold shadow-sm transition-all flex items-center justify-center gap-2 cursor-not-allowed";
+                hint.innerHTML = 'Lengkapi <span class="font-semibold">Nama</span>, <span class="font-semibold">Scan QR</span>, <span class="font-semibold">GPS</span>, dan <span class="font-semibold">Foto Muka</span> untuk mengaktifkan tombol kirim.';
+            }
+        }
+
+        async function submitAbsensi() {
+            const anggotaVal = document.getElementById("select-anggota").value;
+            if (!anggotaVal) return;
+
+            const [nama, noAnggota] = anggotaVal.split("|");
+            const now = new Date();
+            const btn = document.getElementById("btn-submit-absen");
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengirim Data...';
+
+            const record = {
+                id: "ABS-" + Date.now(),
+                timestamp: now.toISOString(),
+                tanggal: now.toISOString().split("T")[0],
+                waktuLabel: now.toLocaleString("id-ID"),
+                nama: nama,
+                noAnggota: noAnggota,
+                jenis: currentAbsen.jenis,
+                qrCode: currentAbsen.qrCode,
+                lat: currentAbsen.lat,
+                lng: currentAbsen.lng,
+                jarak: currentAbsen.jarak,
+                statusGps: currentAbsen.statusGps,
+                foto: currentAbsen.fotoDataUrl,
+                gsheetSync: "Lokal (Demo)"
+            };
+
+            // Kirim ke Google Sheet jika URL Apps Script diisi
+            if (appSettings.gsheetUrl && appSettings.gsheetUrl.startsWith("http")) {
+                try {
+                    await fetch(appSettings.gsheetUrl, {
+                        method: "POST",
+                        mode: "no-cors",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(record)
+                    });
+                    record.gsheetSync = "Terkirim";
+                } catch (err) {
+                    record.gsheetSync = "Gagal Sync";
+                }
+            }
+
+            attendanceLogs.unshift(record);
+            saveLogsToStorage();
+
+            // Tampilkan notifikasi sukses
+            const extraHtml = `
+                <div class="flex justify-between"><span class="text-slate-500">Anggota:</span> <span class="font-bold">${record.nama}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Jenis:</span> <span class="font-bold">${record.jenis}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Waktu:</span> <span class="font-semibold">${record.waktuLabel}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Status GPS:</span> <span class="font-bold ${record.statusGps === 'Dalam Radius' ? 'text-emerald-700' : 'text-rose-600'}">${record.statusGps} (${record.jarak}m)</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Google Sheet:</span> <span class="font-bold text-linmas-800">${record.gsheetSync}</span></div>
+            `;
+            showModal("success", "Absensi Berhasil Tercatat!", "Terima kasih telah melaksanakan tugas dengan disiplin.", extraHtml);
+
+            resetAbsenForm();
+        }
+
+        function resetAbsenForm() {
+            currentAbsen = { jenis: "Masuk", qrValid: false, qrCode: "", gpsValid: false, lat: null, lng: null, jarak: null, statusGps: "", fotoDataUrl: "" };
+            document.getElementById("select-anggota").value = "";
+            selectJenisAbsen("Masuk");
+
+            // Reset Step 1
+            document.getElementById("qr-result-box").classList.add("hidden");
+            document.getElementById("status-qr-badge").textContent = "Belum Scan";
+            document.getElementById("status-qr-badge").className = "px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500";
+            document.getElementById("badge-step-1").className = "w-7 h-7 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-bold";
+
+            // Reset Step 2
+            document.getElementById("gps-result-box").classList.add("hidden");
+            document.getElementById("status-gps-badge").textContent = "Belum Cek";
+            document.getElementById("status-gps-badge").className = "px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500";
+            document.getElementById("badge-step-2").className = "w-7 h-7 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-bold";
+
+            // Reset Step 3
+            document.getElementById("photo-preview-container").classList.add("hidden");
+            document.getElementById("camera-start-btns").classList.remove("hidden");
+            document.getElementById("status-photo-badge").textContent = "Belum Foto";
+            document.getElementById("status-photo-badge").className = "px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500";
+            document.getElementById("badge-step-3").className = "w-7 h-7 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-bold";
+
+            document.getElementById("btn-submit-absen").innerHTML = '<i class="fa-solid fa-paper-plane"></i> <span>Kirim Absensi Sekarang</span>';
+            checkSubmitButtonState();
+        }
+
+        // ============================================================
+        // LOGIKA DASHBOARD ADMIN
+        // ============================================================
+        function handleAdminLogin(e) {
+            e.preventDefault();
+            const user = document.getElementById("login-username").value.trim();
+            const pass = document.getElementById("login-password").value;
+
+            if (user === "admin" && pass === "cisurupan2027") {
+                isAdminLoggedIn = true;
+                document.getElementById("admin-login-box").classList.add("hidden");
+                document.getElementById("admin-dashboard-content").classList.remove("hidden");
+                renderDashboard();
+            } else {
+                showModal("error", "Login Gagal", "Username atau password salah. Gunakan: admin / cisurupan2027");
+            }
+        }
+
+        function handleAdminLogout() {
+            isAdminLoggedIn = false;
+            document.getElementById("admin-dashboard-content").classList.add("hidden");
+            document.getElementById("admin-login-box").classList.remove("hidden");
+            document.getElementById("login-password").value = "";
+        }
+
+        function switchAdminTab(tab) {
+            document.getElementById("admin-panel-log").classList.add("hidden");
+            document.getElementById("admin-panel-qr").classList.add("hidden");
+            document.getElementById("admin-panel-settings").classList.add("hidden");
+
+            document.querySelectorAll(".admin-subtab").forEach(btn => {
+                btn.className = "admin-subtab px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition";
+            });
+
+            document.getElementById(`admin-panel-${tab}`).classList.remove("hidden");
+            document.getElementById(`admin-tab-${tab}`).className = "admin-subtab px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-linmas-800 text-white transition";
+
+            if (tab === 'settings') {
+                loadSettingsToForm();
+                renderAdminMemberList();
+            }
+        }
+
+        function renderDashboard() {
+            updateStatistics();
+            renderLogTable();
+        }
+
+        function updateStatistics() {
+            const today = new Date().toISOString().split('T')[0];
+            const todayLogs = attendanceLogs.filter(l => l.tanggal === today);
+            const uniqueHadir = new Set(todayLogs.map(l => l.noAnggota)).size;
+            const luarRadiusCount = todayLogs.filter(l => l.statusGps === "Di Luar Radius").length;
+            const belumAbsen = Math.max(0, membersList.length - uniqueHadir);
+
+            document.getElementById("stat-total-anggota").textContent = membersList.length;
+            document.getElementById("stat-hadir-hari-ini").textContent = uniqueHadir;
+            document.getElementById("stat-belum-absen").textContent = belumAbsen;
+            document.getElementById("stat-luar-radius").textContent = luarRadiusCount;
+        }
+
+        function renderLogTable() {
+            const filterDate = document.getElementById("filter-date").value;
+            const filterJenis = document.getElementById("filter-jenis").value;
+            const filterSearch = document.getElementById("filter-search").value.toLowerCase();
+
+            const filtered = attendanceLogs.filter(l => {
+                const matchDate = !filterDate || l.tanggal === filterDate;
+                const matchJenis = !filterJenis || l.jenis === filterJenis;
+                const matchSearch = !filterSearch || l.nama.toLowerCase().includes(filterSearch) || l.noAnggota.toLowerCase().includes(filterSearch);
+                return matchDate && matchJenis && matchSearch;
+            });
+
+            const tbody = document.getElementById("log-table-body");
+            const emptyMsg = document.getElementById("empty-log-msg");
+
+            tbody.innerHTML = "";
+            if (filtered.length === 0) {
+                emptyMsg.classList.remove("hidden");
+                return;
+            }
+            emptyMsg.classList.add("hidden");
+
+            filtered.forEach(item => {
+                const tr = document.createElement("tr");
+                tr.className = "hover:bg-slate-50 transition";
+
+                const statusGpsClass = item.statusGps === "Dalam Radius"
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-rose-100 text-rose-800";
+
+                const syncClass = item.gsheetSync === "Terkirim"
+                    ? "bg-emerald-100 text-emerald-700"
+                    : "bg-slate-100 text-slate-600";
+
+                tr.innerHTML = `
+                    <td class="py-3 px-4 whitespace-nowrap text-xs text-slate-700 font-medium">${item.waktuLabel}</td>
+                    <td class="py-3 px-4 whitespace-nowrap">
+                        <p class="font-bold text-slate-800 text-xs sm:text-sm">${item.nama}</p>
+                        <p class="text-[11px] text-slate-500 font-mono">${item.noAnggota}</p>
+                    </td>
+                    <td class="py-3 px-4 whitespace-nowrap">
+                        <span class="px-2 py-0.5 rounded-md bg-linmas-50 text-linmas-800 text-xs font-bold border border-linmas-100">${item.jenis}</span>
+                    </td>
+                    <td class="py-3 px-4 whitespace-nowrap text-xs font-bold text-emerald-700">
+                        <i class="fa-solid fa-circle-check mr-1"></i>Valid
+                    </td>
+                    <td class="py-3 px-4 whitespace-nowrap">
+                        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${statusGpsClass}">${item.statusGps} (${item.jarak}m)</span>
+                        <p class="text-[10px] font-mono text-slate-400 mt-0.5">${Number(item.lat).toFixed(4)}, ${Number(item.lng).toFixed(4)}</p>
+                    </td>
+                    <td class="py-3 px-4 text-center">
+                        <img src="${item.foto}" alt="Foto" onclick="openPhotoModal('${item.foto}', '${item.nama} - ${item.waktuLabel}')" class="w-11 h-9 object-cover rounded-lg mx-auto border border-slate-200 cursor-pointer hover:scale-110 transition shadow-sm">
+                    </td>
+                    <td class="py-3 px-4 text-center whitespace-nowrap">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${syncClass}">${item.gsheetSync}</span>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function exportToCSV() {
+            if (attendanceLogs.length === 0) {
+                showModal("warning", "Data Kosong", "Belum ada data absensi untuk diekspor.");
+                return;
+            }
+            const headers = ["Waktu", "Tanggal", "Nama", "No Anggota", "Jenis Absen", "QR Code", "Latitude", "Longitude", "Jarak (m)", "Status GPS", "Status G-Sheet"];
+            const rows = attendanceLogs.map(r => [
+                `"${r.waktuLabel}"`, r.tanggal, `"${r.nama}"`, r.noAnggota, `"${r.jenis}"`,
+                r.qrCode, r.lat, r.lng, r.jarak, `"${r.statusGps}"`, `"${r.gsheetSync}"`
+            ]);
+
+            const csvContent = [headers.join(","), ...rows.map(e => e.join(","))].join("\n");
+            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `Absensi_Linmas_Cisurupan_${new Date().toISOString().split('T')[0]}.csv`;
+            link.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // ---------- QR STATIS GENERATOR ----------
+        function renderStaticQrAdmin() {
+            const container = document.getElementById("admin-qrcode-display");
+            container.innerHTML = "";
+            document.getElementById("admin-qr-value-label").textContent = VALID_QR_CODE;
+            new QRCode(container, {
+                text: VALID_QR_CODE,
+                width: 210,
+                height: 210,
+                colorDark: "#064e3b",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.H
+            });
+        }
+
+        function downloadQrCode() {
+            const img = document.querySelector("#admin-qrcode-display img") || document.querySelector("#admin-qrcode-display canvas");
+            if (!img) return;
+            const url = img.tagName === "IMG" ? img.src : img.toDataURL("image/png");
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `QR_Statis_${VALID_QR_CODE}.png`;
+            a.click();
+        }
+
+        // ---------- PENGATURAN & ANGGOTA ----------
+        function loadSettingsToForm() {
+            document.getElementById("setting-gsheet-url").value = appSettings.gsheetUrl || "";
+            document.getElementById("setting-posko-lat").value = appSettings.poskoLat;
+            document.getElementById("setting-posko-lng").value = appSettings.poskoLng;
+            document.getElementById("setting-max-radius").value = appSettings.maxRadius;
+        }
+
+        function saveSettings() {
+            appSettings.gsheetUrl = document.getElementById("setting-gsheet-url").value.trim();
+            appSettings.poskoLat = parseFloat(document.getElementById("setting-posko-lat").value) || DEFAULT_SETTINGS.poskoLat;
+            appSettings.poskoLng = parseFloat(document.getElementById("setting-posko-lng").value) || DEFAULT_SETTINGS.poskoLng;
+            appSettings.maxRadius = parseInt(document.getElementById("setting-max-radius").value) || DEFAULT_SETTINGS.maxRadius;
+
+            localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(appSettings));
+            updatePoskoUI();
+            showModal("success", "Pengaturan Disimpan", "Konfigurasi Google Sheet dan koordinat Posko berhasil diperbarui.");
+        }
+
+        async function testGSheetConnection() {
+            const url = document.getElementById("setting-gsheet-url").value.trim();
+            if (!url) {
+                showModal("warning", "URL Kosong", "Masukkan URL Web App Google Apps Script terlebih dahulu.");
+                return;
+            }
+            try {
+                await fetch(url, {
+                    method: "POST",
+                    mode: "no-cors",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        timestamp: new Date().toLocaleString("id-ID"),
+                        nama: "TEST KONEKSI ADMIN",
+                        noAnggota: "TEST-00",
+                        jenis: "Uji Coba",
+                        qrCode: VALID_QR_CODE,
+                        lat: appSettings.poskoLat,
+                        lng: appSettings.poskoLng,
+                        jarak: 0,
+                        statusGps: "Dalam Radius",
+                        foto: "TEST"
+                    })
+                });
+                showModal("success", "Permintaan Terkirim", "Sinyal uji coba telah dikirim ke Google Apps Script. Silakan periksa baris baru di Google Sheet Anda.");
+            } catch (err) {
+                showModal("error", "Koneksi Gagal", "Pastikan URL Web App benar dan akses diatur ke 'Siapa saja'.");
+            }
+        }
+
+        function copyAppsScriptCode() {
+            const code = document.getElementById("apps-script-code").textContent;
+            const textarea = document.createElement("textarea");
+            textarea.value = code;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand("copy");
+            document.body.removeChild(textarea);
+            showModal("success", "Kode Disalin", "Kode Google Apps Script berhasil disalin ke clipboard.");
+        }
+
+        function renderAdminMemberList() {
+            const ul = document.getElementById("member-list-admin");
+            document.getElementById("member-count-badge").textContent = membersList.length;
+            ul.innerHTML = "";
+            membersList.forEach((m, idx) => {
+                const li = document.createElement("li");
+                li.className = "py-2.5 flex items-center justify-between text-xs";
+                li.innerHTML = `
+                    <div>
+                        <p class="font-bold text-slate-800">${m.nama}</p>
+                        <p class="text-[11px] font-mono text-slate-500">${m.id}</p>
+                    </div>
+                    <button onclick="deleteMember(${idx})" class="p-2 text-rose-500 hover:bg-rose-50 rounded-lg transition" title="Hapus">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                `;
+                ul.appendChild(li);
+            });
+        }
+
+        function addMember(e) {
+            e.preventDefault();
+            const nama = document.getElementById("new-member-name").value.trim();
+            const id = document.getElementById("new-member-id").value.trim().toUpperCase();
+            if (!nama || !id) return;
+            membersList.push({ id, nama });
+            saveMembersToStorage();
+            populateMemberDropdown();
+            renderAdminMemberList();
+            updateStatistics();
+            document.getElementById("new-member-name").value = "";
+            document.getElementById("new-member-id").value = "";
+        }
+
+        function deleteMember(idx) {
+            membersList.splice(idx, 1);
+            saveMembersToStorage();
+            populateMemberDropdown();
+            renderAdminMemberList();
+            updateStatistics();
+        }
+
+        // ============================================================
+        // MODAL HELPERS
+        // ============================================================
+        function showModal(type, title, message, extraHtml = "") {
+            const modal = document.getElementById("custom-modal");
+            const icon = document.getElementById("modal-icon");
+            const extra = document.getElementById("modal-extra");
+
+            document.getElementById("modal-title").textContent = title;
+            document.getElementById("modal-message").textContent = message;
+
+            if (type === "success") {
+                icon.className = "w-14 h-14 mx-auto rounded-full flex items-center justify-center text-2xl bg-emerald-100 text-emerald-700";
+                icon.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
+            } else if (type === "warning") {
+                icon.className = "w-14 h-14 mx-auto rounded-full flex items-center justify-center text-2xl bg-amber-100 text-amber-600";
+                icon.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>';
+            } else {
+                icon.className = "w-14 h-14 mx-auto rounded-full flex items-center justify-center text-2xl bg-rose-100 text-rose-600";
+                icon.innerHTML = '<i class="fa-solid fa-circle-xmark"></i>';
+            }
+
+            if (extraHtml) {
+                extra.innerHTML = extraHtml;
+                extra.classList.remove("hidden");
+            } else {
+                extra.classList.add("hidden");
+            }
+            modal.classList.remove("hidden");
+        }
+
+        function closeModal() {
+            document.getElementById("custom-modal").classList.add("hidden");
+        }
+
+        function openPhotoModal(src, caption) {
+            document.getElementById("photo-modal-img").src = src;
+            document.getElementById("photo-modal-caption").textContent = caption;
+            document.getElementById("photo-modal").classList.remove("hidden");
+        }
+
+        function closePhotoModal() {
+            document.getElementById("photo-modal").classList.add("hidden");
+        }
+    </script>
+</body>
+</html>
